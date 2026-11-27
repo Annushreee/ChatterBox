@@ -6,17 +6,27 @@
 }
 
 body {
-    font-family: Arial, sans-serif;
-    background: #f0f4f3;
     min-height: 100vh;
+    background-image: url("../../images/download.jpg");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+
+    padding-left: 8%;
 }
 
 .auth-container {
+    width: 460px;
+    max-width: 90%;
     min-height: 100vh;
+
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 25px;
 }
 
 .auth-card {
