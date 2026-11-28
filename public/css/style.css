@@ -7,7 +7,7 @@
 
 body {
     min-height: 100vh;
-    background-image: url("../../images/download.jpg");
+    background-image: url("../images/download.jpg");
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
@@ -152,3 +152,4 @@ body {
         font-size: 23px;
     }
 }
+ 

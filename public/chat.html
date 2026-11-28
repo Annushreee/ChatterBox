@@ -1,0 +1,113 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatterBox | Chat</title>
+    <link rel="stylesheet" href="css/chat.css">
+</head>
+<body>
+
+    <div class="chat-app">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>ChatterBox</h2>
+                <span class="user-avatar">A</span>
+            </div>
+
+            <div class="search-box">
+                <input type="text" placeholder="Search conversations...">
+            </div>
+
+            <div class="contact-list">
+                <div class="contact active">
+                    <div class="contact-avatar">R</div>
+                    <div class="contact-info">
+                        <h3>Rahul Sharma</h3>
+                        <p>Hey! How are you?</p>
+                    </div>
+                    <span class="contact-time">10:42 AM</span>
+                </div>
+
+                <div class="contact">
+                    <div class="contact-avatar green">P</div>
+                    <div class="contact-info">
+                        <h3>Priya</h3>
+                        <p>See you tomorrow!</p>
+                    </div>
+                    <span class="contact-time">Yesterday</span>
+                </div>
+
+                <div class="contact">
+                    <div class="contact-avatar orange">D</div>
+                    <div class="contact-info">
+                        <h3>Dev Team</h3>
+                        <p>Meeting at 4 PM</p>
+                    </div>
+                    <span class="contact-time">Yesterday</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Chat Window -->
+        <main class="chat-window">
+
+            <header class="chat-header">
+                <div class="contact-avatar">R</div>
+                <div class="header-info">
+                    <h3>Rahul Sharma</h3>
+                    <p><span class="online-dot"></span> Online</p>
+                </div>
+                <button class="more-btn" aria-label="More options">⋮</button>
+            </header>
+
+            <!-- Messages -->
+            <section class="messages" id="messages">
+
+                <div class="date-divider">
+                    <span>Today</span>
+                </div>
+
+                <div class="message received">
+                    <div class="message-bubble">
+                        <p>Hey! How are you?</p>
+                        <span class="message-time">10:40 AM</span>
+                    </div>
+                </div>
+
+                <div class="message sent">
+                    <div class="message-bubble">
+                        <p>I'm good! How about you?</p>
+                        <span class="message-time">10:41 AM</span>
+                    </div>
+                </div>
+
+                <div class="message received">
+                    <div class="message-bubble">
+                        <p>Doing great! Are we still meeting today?</p>
+                        <span class="message-time">10:42 AM</span>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Message Input -->
+            <form class="message-form" id="messageForm">
+                <textarea
+                    id="messageInput"
+                    placeholder="Type a message..."
+                    rows="1"
+                    required
+                ></textarea>
+                <button type="submit" class="send-btn">Send</button>
+            </form>
+
+        </main>
+    </div>
+
+    <script src="js/chat.js"></script>
+</body>
+</html>
