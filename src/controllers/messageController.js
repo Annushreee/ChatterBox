@@ -48,10 +48,16 @@ exports.sendMessage = async (req, res) => {
 exports.getMessages = async (req, res) => {
     try {
         const [messages] = await db.execute(
-            `SELECT id, sender_id, message, created_at
-             FROM messages
-             ORDER BY created_at ASC`
-        );
+    `SELECT 
+        messages.id,
+        messages.sender_id,
+        users.name AS sender_name,
+        messages.message,
+        messages.created_at
+     FROM messages
+     JOIN users ON messages.sender_id = users.id
+     ORDER BY messages.created_at ASC`
+);
 
         res.status(200).json({
             success: true,
