@@ -14,7 +14,7 @@ if (!token || !user) {
 } else {
 
     // Connect to Socket.IO server
-    const socket = io({
+    const socket = io("http://localhost:3000",{
         auth: {
             token: token
         }
