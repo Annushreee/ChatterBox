@@ -4,111 +4,95 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>ChatterBox | Chat</title>
+
     <link rel="stylesheet" href="css/chat.css">
 </head>
+
 <body>
 
     <div class="chat-app">
 
         <!-- Sidebar -->
         <aside class="sidebar">
+
             <div class="sidebar-header">
                 <h2>ChatterBox</h2>
-                <span class="user-avatar">A</span>
+                <span class="user-avatar" id="currentUserAvatar">U</span>
             </div>
 
             <div class="search-box">
-                <input type="text" placeholder="Search conversations...">
+                <input
+                    type="text"
+                    id="searchUsers"
+                    placeholder="Search users..."
+                >
             </div>
 
-            <div class="contact-list">
-                <div class="contact active">
-                    <div class="contact-avatar">R</div>
-                    <div class="contact-info">
-                        <h3>Rahul Sharma</h3>
-<p><span class="online-dot"></span> Connected to the galaxy</p>
-                    </div>
-                    <span class="contact-time">10:42 AM</span>
-                </div>
-
-                <div class="contact">
-                    <div class="contact-avatar green">P</div>
-                    <div class="contact-info">
-                        <h3>Priya</h3>
-                        <p>See you tomorrow!</p>
-                    </div>
-                    <span class="contact-time">Yesterday</span>
-                </div>
-
-                <div class="contact">
-                    <div class="contact-avatar orange">D</div>
-                    <div class="contact-info">
-                        <h3>Dev Team</h3>
-                        <p>Meeting at 4 PM</p>
-                    </div>
-                    <span class="contact-time">Yesterday</span>
-                </div>
+            <!-- Dynamic registered users -->
+            <div class="contact-list" id="contactList">
+                <p class="loading-text">Loading users...</p>
             </div>
+
         </aside>
 
         <!-- Chat Window -->
         <main class="chat-window">
 
             <header class="chat-header">
-                <div class="contact-avatar">R</div>
-                <div class="header-info">
-                    <h3>Rahul Sharma</h3>
-                    <p><span class="online-dot"></span> Online</p>
+
+                <div class="contact-avatar" id="selectedUserAvatar">
+                    ?
                 </div>
-                <button class="more-btn" aria-label="More options">⋮</button>
+
+                <div class="header-info">
+                    <h3 id="selectedUserName">Select a user</h3>
+                    <p id="selectedUserStatus">
+                        Choose someone to start chatting
+                    </p>
+                </div>
+
+                <button class="more-btn" aria-label="More options">
+                    ⋮
+                </button>
+
             </header>
 
             <!-- Messages -->
             <section class="messages" id="messages">
-
                 <div class="date-divider">
                     <span>Today</span>
                 </div>
-
-                <div class="message received">
-                    <div class="message-bubble">
-                        <p>Hey! How are you?</p>
-                        <span class="message-time">10:40 AM</span>
-                    </div>
-                </div>
-
-                <div class="message sent">
-                    <div class="message-bubble">
-                        <p>I'm good! How about you?</p>
-                        <span class="message-time">10:41 AM</span>
-                    </div>
-                </div>
-
-                <div class="message received">
-                    <div class="message-bubble">
-                        <p>Doing great! Are we still meeting today?</p>
-                        <span class="message-time">10:42 AM</span>
-                    </div>
-                </div>
-
             </section>
 
             <!-- Message Input -->
             <form class="message-form" id="messageForm">
+
                 <textarea
                     id="messageInput"
-                    placeholder="Type a message..."
+                    placeholder="Select a user first..."
                     rows="1"
                     required
+                    disabled
                 ></textarea>
-                <button type="submit" class="send-btn">Send</button>
+
+                <button
+                    type="submit"
+                    class="send-btn"
+                    disabled
+                >
+                    Send
+                </button>
+
             </form>
 
         </main>
+
     </div>
 
     <script src="/socket.io/socket.io.js"></script>
-<script src="js/chat.js"></script>
+    <script src="js/chat.js"></script>
+
 </body>
 </html>

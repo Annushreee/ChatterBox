@@ -4,21 +4,43 @@ const messageInput = document.getElementById("messageInput");
 const messages = document.getElementById("messages");
 const sendButton = messageForm.querySelector(".send-btn");
 
-// Get login details from localStorage
+const contactList = document.getElementById("contactList");
+const searchUsers = document.getElementById("searchUsers");
+
+const currentUserAvatar = document.getElementById("currentUserAvatar");
+const selectedUserName = document.getElementById("selectedUserName");
+const selectedUserAvatar = document.getElementById("selectedUserAvatar");
+const selectedUserStatus = document.getElementById("selectedUserStatus");
+
+// Login details
 const token = localStorage.getItem("token");
 const user = JSON.parse(localStorage.getItem("user") || "null");
 
-// Redirect if user is not logged in
 if (!token || !user) {
     window.location.href = "login.html";
 } else {
 
-    // Connect to Socket.IO server
-    const socket = io("http://localhost:3000",{
+    // Current user details
+    currentUserAvatar.textContent = user.name.charAt(0).toUpperCase();
+
+    let allUsers = [];
+    let selectedUser = null;
+    let currentRoom = null;
+    let chatHistories = {};
+
+    // Connect to Socket.IO
+    const socket = io("http://localhost:3000", {
         auth: {
             token: token
         }
     });
+
+    // Generate same room ID for both users
+    function generateRoomId(user1, user2) {
+        const ids = [Number(user1), Number(user2)].sort((a, b) => a - b);
+
+        return `private_${ids[0]}_${ids[1]}`;
+    }
 
     // Format timestamp
     function formatTime(dateValue) {
@@ -28,47 +50,67 @@ if (!token || !user) {
         });
     }
 
-    // Display a message in the chat window
-    
-function addMessage(text, timestamp, senderId, senderName) {
-    const message = document.createElement("div");
+    // Display message
+    function addMessage(text, timestamp, senderId, senderName) {
+        const message = document.createElement("div");
 
-    const messageType =
-        Number(senderId) === Number(user.id)
-            ? "sent"
-            : "received";
+        const messageType =
+            Number(senderId) === Number(user.id)
+                ? "sent"
+                : "received";
 
-    message.classList.add("message", messageType);
+        message.classList.add("message", messageType);
 
-    const bubble = document.createElement("div");
-    bubble.classList.add("message-bubble");
+        const bubble = document.createElement("div");
+        bubble.classList.add("message-bubble");
 
-    // Sender's actual name
-    const name = document.createElement("span");
-    name.classList.add("sender-name");
-    name.textContent = senderName || "Unknown User";
+        const name = document.createElement("span");
+        name.classList.add("sender-name");
+        name.textContent = senderName || "Unknown User";
 
-    const paragraph = document.createElement("p");
-    paragraph.textContent = text;
+        const paragraph = document.createElement("p");
+        paragraph.textContent = text;
 
-    const time = document.createElement("span");
-    time.classList.add("message-time");
-    time.textContent = formatTime(timestamp);
+        const time = document.createElement("span");
+        time.classList.add("message-time");
+        time.textContent = formatTime(timestamp);
 
-    bubble.appendChild(name);
-    bubble.appendChild(paragraph);
-    bubble.appendChild(time);
+        bubble.appendChild(name);
+        bubble.appendChild(paragraph);
+        bubble.appendChild(time);
 
-    message.appendChild(bubble);
-    messages.appendChild(message);
+        message.appendChild(bubble);
+        messages.appendChild(message);
+
+        messages.scrollTop = messages.scrollHeight;
+    }
+    function saveCurrentChat() {
+    if (!currentRoom) return;
+
+    chatHistories[currentRoom] = Array.from(messages.children)
+        .map(element => element.cloneNode(true));
+}
+
+function restoreChat(roomId) {
+    messages.innerHTML = "";
+
+    const savedMessages = chatHistories[roomId] || [];
+
+    savedMessages.forEach(element => {
+        messages.appendChild(element);
+    });
 
     messages.scrollTop = messages.scrollHeight;
 }
 
-
     // Socket connection events
     socket.on("connect", () => {
         console.log("Connected to ChatterBox server!");
+
+        // Rejoin selected room after reconnection
+        if (currentRoom) {
+            socket.emit("join_room", currentRoom);
+        }
     });
 
     socket.on("connect_error", (error) => {
@@ -86,73 +128,155 @@ function addMessage(text, timestamp, senderId, senderName) {
         }
     });
 
-    // Receive live messages from server
-    socket.on("receiveMessage", (msg) => {
-        addMessage(
-            msg.message,
-            msg.created_at,
-            msg.sender_id
-        );
-    });
-
-    // Handle message sending errors
-    socket.on("messageError", (error) => {
-        alert(error.message);
-    });
-
-    // Fetch previous messages from database
-    async function loadMessages() {
+    // Load registered users
+    async function loadUsers() {
         try {
-            const response = await fetch("/api/messages", {
+            const response = await fetch("/api/users", {
                 method: "GET",
                 headers: {
                     "Authorization": `Bearer ${token}`
                 }
             });
 
-            const data = await response.json();
+            const result = await response.json();
 
             if (!response.ok) {
-                if (response.status === 401) {
-                    localStorage.removeItem("token");
-                    localStorage.removeItem("user");
-
-                    alert("Session expired. Please login again.");
-                    window.location.href = "login.html";
-                    return;
-                }
-
-                alert(data.message || "Failed to load messages");
-                return;
+                throw new Error(result.message || "Failed to load users");
             }
 
-            // Clear existing messages
-            messages.innerHTML = "";
-
-            // Display messages from database
-            data.data.forEach((msg) => {
-                addMessage(
-                    msg.message,
-                    msg.created_at,
-                    msg.sender_id
-                );
-            });
-
-            messages.scrollTop = messages.scrollHeight;
+            allUsers = result.data;
+            displayUsers(allUsers);
 
         } catch (error) {
-            console.error("Load Messages Error:", error);
-            alert("Unable to load messages from server");
+            console.error("Load Users Error:", error);
+            contactList.textContent = "Unable to load users.";
         }
     }
 
-    // Send message through WebSocket
+    // Display users in sidebar
+    function displayUsers(users) {
+        contactList.innerHTML = "";
+
+        if (users.length === 0) {
+            contactList.textContent = "No other registered users found.";
+            return;
+        }
+
+        users.forEach((contact) => {
+            const contactDiv = document.createElement("div");
+            contactDiv.classList.add("contact");
+
+            contactDiv.dataset.userId = contact.id;
+
+            if (
+                selectedUser &&
+                Number(selectedUser.id) === Number(contact.id)
+            ) {
+                contactDiv.classList.add("active");
+            }
+
+            const avatar = document.createElement("div");
+            avatar.classList.add("contact-avatar");
+            avatar.textContent = contact.name.charAt(0).toUpperCase();
+
+            const info = document.createElement("div");
+            info.classList.add("contact-info");
+
+            const name = document.createElement("h3");
+            name.textContent = contact.name;
+
+            const status = document.createElement("p");
+            status.textContent = "Registered user";
+
+            info.appendChild(name);
+            info.appendChild(status);
+
+            contactDiv.appendChild(avatar);
+            contactDiv.appendChild(info);
+
+            // Select contact
+            contactDiv.addEventListener("click", () => {
+                selectUser(contact);
+            });
+
+            contactList.appendChild(contactDiv);
+        });
+    }
+
+    // Select a user and join personal chat room
+    function selectUser(contact) {
+        saveCurrentChat();
+        selectedUser = contact;
+
+        currentRoom = generateRoomId(user.id, contact.id);
+
+        selectedUserName.textContent = contact.name;
+        selectedUserAvatar.textContent =
+            contact.name.charAt(0).toUpperCase();
+
+        selectedUserStatus.textContent = "Personal chat";
+
+        restoreChat(currentRoom);
+
+        messageInput.disabled = false;
+        messageInput.placeholder = `Message ${contact.name}...`;
+        sendButton.disabled = false;
+
+        // Update active contact
+        displayUsers(allUsers);
+
+        if (socket.connected) {
+            socket.emit("join_room", currentRoom);
+        }
+
+        console.log("Joined personal chat:", currentRoom);
+    }
+
+    // Receive personal messages
+   // Load previous messages when a chat is opened
+socket.on("chat_history", (history) => {
+    messages.innerHTML = "";
+
+    history.forEach((msg) => {
+        addMessage(
+            msg.message,
+            msg.created_at,
+            msg.sender_id,
+            msg.sender_name
+        );
+    });
+
+    messages.scrollTop = messages.scrollHeight;
+});
+
+// Display newly received messages
+socket.on("new_message", (msg) => {
+    if (!selectedUser || !currentRoom) return;
+
+    const senderName =
+        Number(msg.sender_id) === Number(user.id)
+            ? user.name
+            : msg.sender_name;
+
+    addMessage(
+        msg.message,
+        msg.created_at,
+        msg.sender_id,
+        senderName
+    );
+});
+    // Existing group chat message listener
+    socket.on("receiveMessage", (msg) => {
+        console.log("Group message received:", msg);
+    });
+
+    // Send personal message
     messageForm.addEventListener("submit", (event) => {
         event.preventDefault();
 
         const text = messageInput.value.trim();
 
-        if (!text) {
+        if (!text || !selectedUser || !currentRoom) {
             return;
         }
 
@@ -161,10 +285,11 @@ function addMessage(text, timestamp, senderId, senderName) {
             return;
         }
 
-        // Send message to Socket.IO server
-        socket.emit("sendMessage", text);
+        socket.emit("new_message", {
+            roomId: currentRoom,
+            message: text
+        });
 
-        // Clear input
         messageInput.value = "";
         messageInput.style.height = "45px";
     });
@@ -185,6 +310,17 @@ function addMessage(text, timestamp, senderId, senderName) {
             Math.min(messageInput.scrollHeight, 110) + "px";
     });
 
-    // Load previous messages when chat page opens
-    loadMessages();
+    // Search registered users
+    searchUsers.addEventListener("input", () => {
+        const searchValue = searchUsers.value.toLowerCase();
+
+        const filteredUsers = allUsers.filter((contact) =>
+            contact.name.toLowerCase().includes(searchValue)
+        );
+
+        displayUsers(filteredUsers);
+    });
+
+    // Load users when page opens
+    loadUsers();
 }
