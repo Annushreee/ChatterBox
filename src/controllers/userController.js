@@ -7,7 +7,7 @@ exports.getUsers = async (req, res) => {
         const currentUserId = req.user.id;
 
         const [users] = await db.execute(
-            `SELECT id, name
+            `SELECT id, name, email
              FROM users
              WHERE id != ?
              ORDER BY name ASC`,
