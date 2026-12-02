@@ -2,10 +2,12 @@
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
-
 require("dotenv").config();
 
 const db = require("./src/config/db");
+
+const authRoutes = require("./src/routes/authRoutes");
+const messageRoutes = require("./src/routes/messageRoutes");
 
 const app = express();
 
@@ -17,13 +19,13 @@ app.use(express.urlencoded({ extended: true }));
 // Serve frontend files
 app.use(express.static(path.join(__dirname, "public")));
 
-// Test database connection
+// Database connection
 db.getConnection()
-    .then((connection) => {
+    .then(connection => {
         console.log("MySQL Database Connected Successfully!");
         connection.release();
     })
-    .catch((error) => {
+    .catch(error => {
         console.error("Database Connection Failed:", error.message);
     });
 
@@ -32,12 +34,12 @@ app.get("/", (req, res) => {
     res.send("ChatterBox Server is Running!");
 });
 
+// API routes
+app.use("/api/auth", authRoutes);
+app.use("/api/messages", messageRoutes);
+
 // Start server
 const PORT = process.env.PORT || 3000;
-
-const authRoutes = require("./src/routes/authRoutes");
-
-app.use("/api/auth", authRoutes);
 
 app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
