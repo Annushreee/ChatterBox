@@ -44,3 +44,28 @@ exports.sendMessage = async (req, res) => {
         });
     }
 };
+
+exports.getMessages = async (req, res) => {
+    try {
+        const [messages] = await db.execute(
+            `SELECT id, sender_id, message, created_at
+             FROM messages
+             ORDER BY created_at ASC`
+        );
+
+        res.status(200).json({
+            success: true,
+            message: "Messages fetched successfully",
+            data: messages
+        });
+
+    } catch (error) {
+        console.error("Get Messages Error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Failed to fetch messages"
+        });
+    }
+};
+
