@@ -33,10 +33,13 @@ if (!token || !user) {
     });
 
     // Generate unique room ID for two users
-    function generateRoomId(user1, user2) {
-        const ids = [Number(user1), Number(user2)].sort((a, b) => a - b);
-        return `private_${ids[0]}_${ids[1]}`;
-    }
+    // Generate the same room ID regardless of who starts the chat
+function generateRoomId(email1, email2) {
+    const emails = [email1.toLowerCase(), email2.toLowerCase()]
+        .sort();
+
+    return `private_${emails[0]}_${emails[1]}`;
+}
 
     // Format timestamp
     function formatTime(dateValue) {
@@ -84,9 +87,12 @@ if (!token || !user) {
         console.log("Connected to ChatterBox server!");
 
         // Rejoin selected room after reconnection
-        if (currentRoom) {
-            socket.emit("join_room", currentRoom);
-        }
+       if (currentRoom && selectedUser) {
+    socket.emit("join_room", {
+        roomId: currentRoom,
+        receiverEmail: selectedUser.email
+    });
+}
     });
 
     socket.on("connect_error", (error) => {
@@ -179,7 +185,7 @@ if (!token || !user) {
     // Select user and join personal chat room
     function selectUser(contact) {
         selectedUser = contact;
-        currentRoom = generateRoomId(user.id, contact.id);
+        currentRoom = generateRoomId(user.email, contact.email);
 
         selectedUserName.textContent = contact.name;
         selectedUserAvatar.textContent =
@@ -201,8 +207,11 @@ if (!token || !user) {
         );
 
         if (socket.connected) {
-            socket.emit("join_room", currentRoom);
-        }
+    socket.emit("join_room", {
+        roomId: currentRoom,
+        receiverEmail: contact.email
+    });
+}
 
         console.log("Joined personal chat:", currentRoom);
     }
@@ -292,17 +301,55 @@ if (!token || !user) {
             Math.min(messageInput.scrollHeight, 110) + "px";
     });
 
-    // Search users by email
-    searchUsers.addEventListener("input", () => {
-        const searchValue = searchUsers.value.trim().toLowerCase();
+    // Search registered users by email
+searchUsers.addEventListener("input", () => {
+    const searchValue = searchUsers.value.trim().toLowerCase();
 
-        const filteredUsers = allUsers.filter((contact) =>
-            contact.email.toLowerCase().includes(searchValue)
-        );
+    const filteredUsers = allUsers.filter((contact) =>
+        contact.email.toLowerCase().includes(searchValue)
+    );
 
-        displayUsers(filteredUsers);
-    });
+    displayUsers(filteredUsers);
+});
 
+// Verify entered email before joining a chat
+searchUsers.addEventListener("keydown", async (event) => {
+    if (event.key !== "Enter") return;
+
+    event.preventDefault();
+
+    const email = searchUsers.value.trim().toLowerCase();
+
+    if (!email) {
+        alert("Please enter an email address");
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/users/verify-email", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify({ email })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.message || "User not found");
+            return;
+        }
+
+        // Join chat only after successful email verification
+        selectUser(result.data);
+
+    } catch (error) {
+        console.error("Email Verification Error:", error);
+        alert("Unable to verify email. Please try again.");
+    }
+});
     // Load users when page opens
     loadUsers();
 }
