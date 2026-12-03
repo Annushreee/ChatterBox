@@ -3,6 +3,8 @@ const http = require("http");
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
+const cron = require("node-cron");
+const archiveMessages = require("./src/jobs/archiveMessages");
 
 require("dotenv").config();
 
@@ -60,7 +62,16 @@ app.get("/api/media/test-direct", (req, res) => {
 });
 // Start server
 const PORT = process.env.PORT || 3000;
+// Run message archiving every day at midnight IST
+cron.schedule("0 0 * * *", async () => {
+    console.log("Starting daily message archiving...");
 
-server.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    try {
+        await archiveMessages();
+        console.log("Daily message archiving completed.");
+    } catch (error) {
+        console.error("Scheduled archiving failed:", error);
+    }
+}, {
+    timezone: "Asia/Kolkata"
 });

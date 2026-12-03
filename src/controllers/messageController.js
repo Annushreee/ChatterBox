@@ -45,19 +45,28 @@ exports.sendMessage = async (req, res) => {
     }
 };
 
+
 exports.getMessages = async (req, res) => {
     try {
-        const [messages] = await db.execute(
-    `SELECT 
-        messages.id,
-        messages.sender_id,
-        users.name AS sender_name,
-        messages.message,
-        messages.created_at
-     FROM messages
-     JOIN users ON messages.sender_id = users.id
-     ORDER BY messages.created_at ASC`
-);
+        const [messages] = await db.execute(`
+            SELECT
+                combined.id,
+                combined.sender_id,
+                users.name AS sender_name,
+                combined.message,
+                combined.created_at
+            FROM (
+                SELECT id, sender_id, message, created_at
+                FROM messages
+
+                UNION ALL
+
+                SELECT id, sender_id, message, created_at
+                FROM archived_messages
+            ) AS combined
+            JOIN users ON combined.sender_id = users.id
+            ORDER BY combined.created_at ASC
+        `);
 
         res.status(200).json({
             success: true,
@@ -74,4 +83,3 @@ exports.getMessages = async (req, res) => {
         });
     }
 };
-

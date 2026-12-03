@@ -40,18 +40,38 @@ const groupChatHandler = (io, socket) => {
             socket.data.groupId = id;
 
             // Fetch previous group messages
-            const [history] = await db.execute(
-                `SELECT gm.id, gm.group_id, gm.sender_id,
-                        gm.message, gm.created_at,
-                        gm.media_key, gm.file_name,
-                        gm.file_type, gm.file_size,
-                        u.name AS sender_name
-                 FROM group_messages gm
-                 JOIN users u ON gm.sender_id = u.id
-                 WHERE gm.group_id = ?
-                 ORDER BY gm.created_at ASC, gm.id ASC`,
-                [id]
-            );
+            
+// Fetch active and archived group messages
+console.log("Fetching history for group ID:", id);
+const [history] = await db.execute(
+    `SELECT
+        combined.id,
+        combined.group_id,
+        combined.sender_id,
+        combined.message,
+        combined.created_at,
+        combined.media_key,
+        combined.file_name,
+        combined.file_type,
+        combined.file_size,
+        u.name AS sender_name
+     FROM (
+        SELECT id, group_id, sender_id, message, created_at,
+               media_key, file_name, file_type, file_size
+        FROM group_messages
+        WHERE group_id = ?
+
+        UNION ALL
+
+        SELECT id, group_id, sender_id, message, created_at,
+               media_key, file_name, file_type, file_size
+        FROM archived_group_messages
+        WHERE group_id = ?
+     ) AS combined
+     JOIN users u ON combined.sender_id = u.id
+     ORDER BY combined.created_at ASC, combined.id ASC`,
+    [id, id]
+);
 
             // Generate secure URLs for media messages
             for (const message of history) {
@@ -71,10 +91,12 @@ const groupChatHandler = (io, socket) => {
 
             // Send history after URLs are generated
             socket.emit("group_history", {
+        
                 groupId: id,
                 messages: history
             });
-
+console.log("Group history sent:", history);
+console.log("Fetched group history:", history);
         } catch (error) {
             console.error("Join Group Error:", error);
 
