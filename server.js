@@ -4,6 +4,7 @@ const express = require("express");
 const cors = require("cors");
 const path = require("path");
 const cron = require("node-cron");
+const aiRoutes = require("./src/routes/aiRoutes");
 const archiveMessages = require("./src/jobs/archiveMessages");
 
 require("dotenv").config();
@@ -54,6 +55,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/messages", messageRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/media", mediaRoutes);
+app.use("/api/ai", aiRoutes);
 app.get("/api/media/test-direct", (req, res) => {
     res.json({
         success: true,
