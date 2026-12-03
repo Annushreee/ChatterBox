@@ -458,3 +458,13 @@ body {
     font-size: 13px;
     color: #888;
 }
+.chat-media {
+    max-width: 250px;
+    max-height: 200px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    display: block;
+    border-radius: 8px;
+    margin-top: 8px;
+}

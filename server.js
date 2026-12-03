@@ -21,6 +21,7 @@ const server = http.createServer(app);
 
 // Initialize Socket.IO
 const io = initializeSocket(server);
+app.locals.io= io; // Make io accessible in routes via req.app.get('io')
 
 // Middleware
 app.use(cors());

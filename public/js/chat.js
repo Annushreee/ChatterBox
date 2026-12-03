@@ -2,6 +2,9 @@ const messageForm = document.getElementById("messageForm");
 const messageInput = document.getElementById("messageInput");
 const messages = document.getElementById("messages");
 const sendButton = messageForm.querySelector(".send-btn");
+const mediaInput = document.getElementById("mediaInput");
+const attachBtn = document.getElementById("attachBtn");
+const filePreview = document.getElementById("filePreview");
 
 const contactList = document.getElementById("contactList");
 const searchUsers = document.getElementById("searchUsers");
@@ -56,38 +59,106 @@ function generateRoomId(email1, email2) {
     }
 
     // Display a message
-    function addMessage(text, timestamp, senderId, senderName) {
-        const message = document.createElement("div");
+    // Display text and media messages
+function addMessage(text, timestamp, senderId, senderName, media = null) {
+    const message = document.createElement("div");
 
-        const messageType =
-            Number(senderId) === Number(user.id) ? "sent" : "received";
+    const messageType =
+        Number(senderId) === Number(user.id) ? "sent" : "received";
 
-        message.classList.add("message", messageType);
+    message.classList.add("message", messageType);
 
-        const bubble = document.createElement("div");
-        bubble.classList.add("message-bubble");
+    const bubble = document.createElement("div");
+    bubble.classList.add("message-bubble");
 
-        const name = document.createElement("span");
-        name.classList.add("sender-name");
-        name.textContent = senderName || "Unknown User";
+    const name = document.createElement("span");
+    name.classList.add("sender-name");
+    name.textContent = senderName || "Unknown User";
 
+    bubble.appendChild(name);
+
+    // Display text if available
+    if (text) {
         const paragraph = document.createElement("p");
         paragraph.textContent = text;
-
-        const time = document.createElement("span");
-        time.classList.add("message-time");
-        time.textContent = formatTime(timestamp);
-
-        bubble.appendChild(name);
         bubble.appendChild(paragraph);
-        bubble.appendChild(time);
-
-        message.appendChild(bubble);
-        messages.appendChild(message);
-
-        messages.scrollTop = messages.scrollHeight;
     }
 
+    // Display media if available
+    if (media && media.file_url) {
+        if (media.file_type?.startsWith("image/")) {
+            const image = document.createElement("img");
+            image.src = media.file_url;
+            image.alt = media.file_name || "Shared image";
+            image.classList.add("chat-media");
+            image.loading = "lazy";
+            bubble.appendChild(image);
+
+        } else if (media.file_type?.startsWith("video/")) {
+            const video = document.createElement("video");
+            video.src = media.file_url;
+            video.controls = true;
+            video.classList.add("chat-media");
+            bubble.appendChild(video);
+
+        } else {
+            const link = document.createElement("a");
+            link.href = media.file_url;
+            link.textContent = `📎 ${media.file_name || "Download file"}`;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.classList.add("file-link");
+            bubble.appendChild(link);
+        }
+    }
+
+    const time = document.createElement("span");
+    time.classList.add("message-time");
+    time.textContent = formatTime(timestamp);
+
+    bubble.appendChild(time);
+    message.appendChild(bubble);
+    messages.appendChild(message);
+
+    messages.scrollTop = messages.scrollHeight;
+}
+
+// Open file selector
+attachBtn.addEventListener("click", () => {
+    if (selectedChatType !== "group" || !selectedGroup) {
+        alert("File sharing is currently available only in group chats.");
+        return;
+    }
+
+    mediaInput.click();
+});
+
+// Handle selected file
+mediaInput.addEventListener("change", () => {
+    const file = mediaInput.files[0];
+
+    if (!file) return;
+
+    if (file.size > 50 * 1024 * 1024) {
+        alert("File size cannot exceed 50 MB.");
+        mediaInput.value = "";
+        return;
+    }
+
+    filePreview.hidden = false;
+    filePreview.textContent = `Selected: ${file.name}`;
+
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.textContent = "✕";
+    removeButton.addEventListener("click", () => {
+        mediaInput.value = "";
+        filePreview.innerHTML = "";
+        filePreview.hidden = true;
+    });
+
+    filePreview.appendChild(removeButton);
+});
     socket.on("connect", () => {
     if (selectedChatType === "group" && selectedGroup) {
         socket.emit("join_group", {
@@ -335,6 +406,7 @@ await loadGroups();
     selectedGroup = group;
     selectedUser = null;
     currentRoom = null;
+    attachBtn.disabled = false;
 
     selectedUserName.textContent = group.group_name;
     selectedUserAvatar.textContent =
@@ -361,6 +433,10 @@ displayGroups(allGroups);
 // Select user and join personal chat room
     function selectUser(contact) {
         selectedUser = contact;
+        attachBtn.disabled = true;
+mediaInput.value = "";
+filePreview.innerHTML = "";
+filePreview.hidden = true;
         currentRoom = generateRoomId(user.email, contact.email);
 
         selectedUserName.textContent = contact.name;
@@ -406,6 +482,7 @@ displayGroups(allGroups);
                 msg.created_at,
                 msg.sender_id,
                 msg.sender_name
+                
             );
         });
 
@@ -445,7 +522,8 @@ socket.on("group_history", ({ groupId, messages: history }) => {
             msg.message,
             msg.created_at,
             msg.sender_id,
-            msg.sender_name
+            msg.sender_name,
+            msg
         );
     });
 });
@@ -483,43 +561,86 @@ socket.on("groupError", error => {
     });
 
    // Send personal or group message
-messageForm.addEventListener("submit", (event) => {
+// Send text messages and upload media
+messageForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     const text = messageInput.value.trim();
+    const file = mediaInput.files[0];
 
-    if (!text) {
-        return;
-    }
+    if (!text && !file) return;
 
     if (!socket.connected) {
         alert("Not connected to server. Please try again.");
         return;
     }
 
-    if (selectedChatType === "group" && selectedGroup) {
-        socket.emit("send_group_message", {
-            groupId: selectedGroup.id,
-            message: text
-        });
-    } else if (
-        selectedChatType === "personal" &&
-        selectedUser &&
-        currentRoom
-    ) {
-        socket.emit("new_message", {
-            roomId: currentRoom,
-            message: text
-        });
-    } else {
+    if (!selectedChatType) {
         alert("Please select a chat first.");
         return;
+    }
+
+    // Upload media to S3 (group chats only)
+    if (file) {
+        if (selectedChatType !== "group" || !selectedGroup) {
+            alert("File sharing is currently available only in group chats.");
+            return;
+        }
+
+        try {
+            const formData = new FormData();
+
+            formData.append("media", file);
+            formData.append("groupId", selectedGroup.id);
+
+            const response = await fetch("/api/media/upload", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                body: formData
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.message || "Media upload failed");
+            }
+
+            mediaInput.value = "";
+            filePreview.innerHTML = "";
+            filePreview.hidden = true;
+
+        } catch (error) {
+            console.error("Media Upload Error:", error);
+            alert(error.message);
+            return;
+        }
+    }
+
+    // Send text message if entered
+    if (text) {
+        if (selectedChatType === "group" && selectedGroup) {
+            socket.emit("send_group_message", {
+                groupId: selectedGroup.id,
+                message: text
+            });
+
+        } else if (
+            selectedChatType === "personal" &&
+            selectedUser &&
+            currentRoom
+        ) {
+            socket.emit("new_message", {
+                roomId: currentRoom,
+                message: text
+            });
+        }
     }
 
     messageInput.value = "";
     messageInput.style.height = "45px";
 });
-
     // Enter sends; Shift + Enter creates a new line
     messageInput.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && !event.shiftKey) {

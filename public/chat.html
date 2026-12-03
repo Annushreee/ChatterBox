@@ -99,11 +99,29 @@
             <!-- Message Input -->
             <form class="message-form" id="messageForm">
 
+                <!-- Attachment Button -->
+                <input
+                    type="file"
+                    id="mediaInput"
+                    accept="image/*,video/*,.pdf,.doc,.docx,.txt,.xls,.xlsx,.ppt,.pptx,.zip"
+                    hidden
+                >
+
+                <button
+                    type="button"
+                    id="attachBtn"
+                    class="attach-btn"
+                    title="Attach a file"
+                    aria-label="Attach a file"
+                    disabled
+                >
+                    📎
+                </button>
+
                 <textarea
                     id="messageInput"
                     placeholder="Select a chat first..."
                     rows="1"
-                    required
                     disabled
                 ></textarea>
 
@@ -116,6 +134,9 @@
                 </button>
 
             </form>
+
+            <!-- Selected File Preview -->
+            <div id="filePreview" class="file-preview" hidden></div>
 
         </main>
 

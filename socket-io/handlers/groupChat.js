@@ -1,4 +1,8 @@
 
+const { GetObjectCommand } = require("@aws-sdk/client-s3");
+const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
+
+const s3 = require("../../src/config/s3");
 const db = require("../../src/config/db");
 
 const groupChatHandler = (io, socket) => {
@@ -39,6 +43,8 @@ const groupChatHandler = (io, socket) => {
             const [history] = await db.execute(
                 `SELECT gm.id, gm.group_id, gm.sender_id,
                         gm.message, gm.created_at,
+                        gm.media_key, gm.file_name,
+                        gm.file_type, gm.file_size,
                         u.name AS sender_name
                  FROM group_messages gm
                  JOIN users u ON gm.sender_id = u.id
@@ -47,6 +53,23 @@ const groupChatHandler = (io, socket) => {
                 [id]
             );
 
+            // Generate secure URLs for media messages
+            for (const message of history) {
+                if (message.media_key) {
+                    const command = new GetObjectCommand({
+                        Bucket: process.env.AWS_S3_BUCKET_NAME,
+                        Key: message.media_key
+                    });
+
+                    message.file_url = await getSignedUrl(
+                        s3,
+                        command,
+                        { expiresIn: 3600 }
+                    );
+                }
+            }
+
+            // Send history after URLs are generated
             socket.emit("group_history", {
                 groupId: id,
                 messages: history
@@ -54,10 +77,15 @@ const groupChatHandler = (io, socket) => {
 
         } catch (error) {
             console.error("Join Group Error:", error);
+
+            socket.emit("groupError", {
+                message: "Failed to load group messages"
+            });
         }
     });
 
-    // Send a group message
+
+    // Send a group text message
     socket.on("send_group_message", async ({ groupId, message } = {}) => {
         try {
             const id = Number(groupId);
@@ -115,6 +143,7 @@ const groupChatHandler = (io, socket) => {
             });
         }
     });
+
 };
 
 module.exports = groupChatHandler;
