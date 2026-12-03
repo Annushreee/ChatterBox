@@ -12,6 +12,7 @@ const authRoutes = require("./src/routes/authRoutes");
 const userRoutes = require("./src/routes/userRoutes");
 const messageRoutes = require("./src/routes/messageRoutes");
 const groupRoutes = require("./src/routes/groupRoutes");
+const mediaRoutes = require("./src/routes/mediaRoutes");
 
 const initializeSocket = require("./socket-io");
 
@@ -49,7 +50,13 @@ app.use("/api/groups", groupRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/messages", messageRoutes);
 app.use("/api/users", userRoutes);
-
+app.use("/api/media", mediaRoutes);
+app.get("/api/media/test-direct", (req, res) => {
+    res.json({
+        success: true,
+        message: "Server.js route is working!"
+    });
+});
 // Start server
 const PORT = process.env.PORT || 3000;
 
