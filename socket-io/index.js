@@ -4,7 +4,7 @@ const { Server } = require("socket.io");
 const authenticateSocket = require("./middleware");
 const chatHandler = require("./handlers/chat");
 const personalChatHandler = require("./handlers/personalChat");
-
+const groupChatHandler = require("./handlers/groupChat");
 const initializeSocket = (server) => {
 
     const io = new Server(server, {
@@ -24,6 +24,7 @@ const initializeSocket = (server) => {
         // Register chat events
         chatHandler(io, socket);
         personalChatHandler(io, socket);
+        groupChatHandler(io, socket);
 
         socket.on("disconnect", () => {
             console.log(`User ${socket.user.id} disconnected`);

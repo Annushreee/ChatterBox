@@ -5,6 +5,8 @@ const sendButton = messageForm.querySelector(".send-btn");
 
 const contactList = document.getElementById("contactList");
 const searchUsers = document.getElementById("searchUsers");
+const groupList = document.getElementById("groupList");
+const createGroupBtn = document.getElementById("createGroupBtn");
 
 const currentUserAvatar = document.getElementById("currentUserAvatar");
 const selectedUserName = document.getElementById("selectedUserName");
@@ -24,6 +26,10 @@ if (!token || !user) {
     let allUsers = [];
     let selectedUser = null;
     let currentRoom = null;
+
+    let allGroups = [];
+let selectedGroup = null;
+let selectedChatType = null;
 
     // Connect to Socket.IO
     const socket = io("http://localhost:3000", {
@@ -82,18 +88,22 @@ function generateRoomId(email1, email2) {
         messages.scrollTop = messages.scrollHeight;
     }
 
-    // Socket connection events
     socket.on("connect", () => {
-        console.log("Connected to ChatterBox server!");
-
-        // Rejoin selected room after reconnection
-       if (currentRoom && selectedUser) {
-    socket.emit("join_room", {
-        roomId: currentRoom,
-        receiverEmail: selectedUser.email
-    });
-}
-    });
+    if (selectedChatType === "group" && selectedGroup) {
+        socket.emit("join_group", {
+            groupId: selectedGroup.id
+        });
+    } else if (
+        selectedChatType === "personal" &&
+        currentRoom &&
+        selectedUser
+    ) {
+        socket.emit("join_room", {
+            roomId: currentRoom,
+            receiverEmail: selectedUser.email
+        });
+    }
+});
 
     socket.on("connect_error", (error) => {
         console.error("Socket Connection Error:", error.message);
@@ -109,6 +119,145 @@ function generateRoomId(email1, email2) {
             window.location.href = "login.html";
         }
     });
+    async function loadGroups() {
+    try {
+        const response = await fetch("/api/groups", {
+            method: "GET",
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Failed to load groups");
+        }
+
+        allGroups = result.data;
+        displayGroups(allGroups);
+
+    } catch (error) {
+        console.error("Load Groups Error:", error);
+    }
+}
+
+function displayGroups(groups) {
+    groupList.innerHTML = "";
+
+    if (groups.length === 0) {
+        groupList.innerHTML = '<p class="loading-text">No groups yet</p>';
+        return;
+    }
+
+    groups.forEach(group => {
+        const groupItem = document.createElement("div");
+        groupItem.classList.add("group-item");
+
+        if (selectedGroup && selectedGroup.id === group.id) {
+            groupItem.classList.add("active");
+        }
+
+        const groupName = document.createElement("h4");
+        groupName.textContent = group.group_name;
+
+        groupItem.appendChild(groupName);
+
+        groupItem.addEventListener("click", () => {
+            selectGroup(group);
+        });
+
+        groupList.appendChild(groupItem);
+    });
+}
+// Create a new group
+createGroupBtn.addEventListener("click", async () => {
+    const groupName = prompt("Enter group name:");
+
+    if (!groupName || !groupName.trim()) {
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/groups", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({
+                groupName: groupName.trim()
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Failed to create group");
+        }
+
+        alert("Group created successfully!");
+
+const memberEmails = prompt(
+    "Enter member emails separated by commas:"
+);
+
+if (memberEmails && memberEmails.trim()) {
+    const emails = memberEmails
+        .split(",")
+        .map(email => email.trim().toLowerCase())
+        .filter(Boolean);
+
+    const userIds = [...new Set(
+        emails
+            .map(email =>
+                allUsers.find(
+                    user => user.email.toLowerCase() === email
+                )?.id
+            )
+            .filter(Boolean)
+    )];
+
+    if (userIds.length > 0) {
+        const memberResponse = await fetch(
+            `/api/groups/${result.data.groupId}/members`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ userIds })
+            }
+        );
+
+        const memberResult = await memberResponse.json();
+
+        if (!memberResponse.ok) {
+            throw new Error(
+                memberResult.message || "Failed to add members"
+            );
+        }
+    } else {
+        alert("No matching registered users found.");
+    }
+}
+
+await loadGroups();
+
+        const newGroup = allGroups.find(
+            group => Number(group.id) === Number(result.data.groupId)
+        );
+
+        if (newGroup) {
+            selectGroup(newGroup);
+        }
+
+    } catch (error) {
+        console.error("Create Group Error:", error);
+        alert(error.message);
+    }
+});
 
     // Load registered users
     async function loadUsers() {
@@ -181,8 +330,35 @@ function generateRoomId(email1, email2) {
             contactList.appendChild(contactDiv);
         });
     }
+    function selectGroup(group) {
+    selectedChatType = "group";
+    selectedGroup = group;
+    selectedUser = null;
+    currentRoom = null;
 
-    // Select user and join personal chat room
+    selectedUserName.textContent = group.group_name;
+    selectedUserAvatar.textContent =
+        group.group_name.charAt(0).toUpperCase();
+    selectedUserStatus.textContent = "Group Chat";
+
+    messages.innerHTML = "";
+    messageInput.disabled = false;
+    sendButton.disabled = false;
+
+    displayGroups(allGroups);
+    displayUsers(allUsers);
+
+    if (socket.connected) {
+        socket.emit("join_group", {
+            groupId: group.id
+        });
+    }
+}
+
+selectedChatType = "personal";
+selectedGroup = null;
+displayGroups(allGroups);    
+// Select user and join personal chat room
     function selectUser(contact) {
         selectedUser = contact;
         currentRoom = generateRoomId(user.email, contact.email);
@@ -218,7 +394,9 @@ function generateRoomId(email1, email2) {
 
     // Load previous messages from MySQL
     socket.on("chat_history", (history) => {
-        if (!selectedUser || !currentRoom) return;
+       if (selectedChatType !== "personal" || !selectedUser || !currentRoom) {
+    return;
+}
 
         messages.innerHTML = "";
 
@@ -236,8 +414,9 @@ function generateRoomId(email1, email2) {
 
     // Receive new personal messages
     socket.on("new_message", (msg) => {
-        if (!selectedUser || !currentRoom) return;
-
+       if (selectedChatType !== "personal" || !selectedUser || !currentRoom) {
+    return;
+}
         const senderName =
             Number(msg.sender_id) === Number(user.id)
                 ? user.name
@@ -250,6 +429,48 @@ function generateRoomId(email1, email2) {
             senderName
         );
     });
+    // Receive previous group messages
+socket.on("group_history", ({ groupId, messages: history }) => {
+    if (
+        selectedChatType !== "group" ||
+        Number(selectedGroup?.id) !== Number(groupId)
+    ) {
+        return;
+    }
+
+    messages.innerHTML = "";
+
+    history.forEach(msg => {
+        addMessage(
+            msg.message,
+            msg.created_at,
+            msg.sender_id,
+            msg.sender_name
+        );
+    });
+});
+
+// Receive new group messages
+socket.on("group_message", msg => {
+    if (
+        selectedChatType !== "group" ||
+        Number(selectedGroup?.id) !== Number(msg.group_id)
+    ) {
+        return;
+    }
+
+    addMessage(
+        msg.message,
+        msg.created_at,
+        msg.sender_id,
+        msg.sender_name
+    );
+});
+
+// Handle group errors
+socket.on("groupError", error => {
+    alert(error.message);
+});
 
     // Handle message errors
     socket.on("messageError", (error) => {
@@ -261,29 +482,43 @@ function generateRoomId(email1, email2) {
         console.log("Group message received:", msg);
     });
 
-    // Send personal message
-    messageForm.addEventListener("submit", (event) => {
-        event.preventDefault();
+   // Send personal or group message
+messageForm.addEventListener("submit", (event) => {
+    event.preventDefault();
 
-        const text = messageInput.value.trim();
+    const text = messageInput.value.trim();
 
-        if (!text || !selectedUser || !currentRoom) {
-            return;
-        }
+    if (!text) {
+        return;
+    }
 
-        if (!socket.connected) {
-            alert("Not connected to server. Please try again.");
-            return;
-        }
+    if (!socket.connected) {
+        alert("Not connected to server. Please try again.");
+        return;
+    }
 
+    if (selectedChatType === "group" && selectedGroup) {
+        socket.emit("send_group_message", {
+            groupId: selectedGroup.id,
+            message: text
+        });
+    } else if (
+        selectedChatType === "personal" &&
+        selectedUser &&
+        currentRoom
+    ) {
         socket.emit("new_message", {
             roomId: currentRoom,
             message: text
         });
+    } else {
+        alert("Please select a chat first.");
+        return;
+    }
 
-        messageInput.value = "";
-        messageInput.style.height = "45px";
-    });
+    messageInput.value = "";
+    messageInput.style.height = "45px";
+});
 
     // Enter sends; Shift + Enter creates a new line
     messageInput.addEventListener("keydown", (event) => {
@@ -352,4 +587,5 @@ searchUsers.addEventListener("keydown", async (event) => {
 });
     // Load users when page opens
     loadUsers();
+    loadGroups();
 }

@@ -394,3 +394,67 @@ body {
         padding: 13px 15px;
     }
 }
+
+/* Groups Section */
+.groups-section,
+.users-section {
+    padding: 12px 15px;
+}
+
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.section-header h3 {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.create-group-btn {
+    padding: 7px 12px;
+    border: none;
+    border-radius: 5px;
+    background: #238ac7;
+    color: white;
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.create-group-btn:hover {
+    background: #176fa5;
+}
+
+.group-list {
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.group-item {
+    padding: 11px;
+    margin-bottom: 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.group-item:hover {
+    background: #eaf4fa;
+}
+
+.group-item.active {
+    background: #dceef9;
+}
+
+.group-item h4 {
+    font-size: 14px;
+    font-weight: 600;
+    color: #9dbfed;
+}
+
+.loading-text {
+    font-size: 13px;
+    color: #888;
+}
